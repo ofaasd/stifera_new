@@ -191,15 +191,35 @@
                                         A=0; AB=0; B=0; BC=0; C=0; CD=0; D=0; E=0;
                                     </div>
 
+                                    <div class="small text-muted mb-2">
+                                        <i class="fa fa-info-circle me-1"></i>
+                                        Kosongkan atau isi <code>-</code> jika tidak ada nilai (dianggap kosong / tanpa nilai). Komponen dengan persentase <strong>0%</strong> bersifat opsional.
+                                    </div>
+
+                                    @php
+                                        $dispPctTugas = (float) ($persentase ? $persentase->ntugas : 30);
+                                        $dispPctUts = (float) ($persentase ? $persentase->nuts : 35);
+                                        $dispPctUas = (float) ($persentase ? $persentase->nuas : 35);
+                                    @endphp
+
                                     <div class="table-responsive">
                                         <table class="table table-bordered table-hover align-middle nilai-table">
                                             <thead>
                                                 <tr>
                                                     <th>NIM</th>
                                                     <th>Nama Mahasiswa</th>
-                                                    <th class="text-center">Tugas</th>
-                                                    <th class="text-center">UTS</th>
-                                                    <th class="text-center">UAS</th>
+                                                    <th class="text-center">
+                                                        Tugas
+                                                        <div class="small fw-normal" id="label-pct-tugas"></div>
+                                                    </th>
+                                                    <th class="text-center">
+                                                        UTS
+                                                        <div class="small fw-normal" id="label-pct-uts"></div>
+                                                    </th>
+                                                    <th class="text-center">
+                                                        UAS
+                                                        <div class="small fw-normal" id="label-pct-uas"></div>
+                                                    </th>
                                                     <th class="text-center">Nilai Akhir</th>
                                                     <th class="text-center">Nilai Huruf</th>
                                                 </tr>
@@ -213,29 +233,26 @@
                                                         </td>
                                                         <td>{{ $mhs->nama ?? '-' }}</td>
                                                         <td>
-                                                            <input type="number" name="ntugas[]"
+                                                            <input type="text" inputmode="decimal" name="ntugas[]"
                                                                 class="form-control form-control-sm nilai-input nilai-input-cell"
-                                                                min="0" max="100" step="0.01"
                                                                 value="{{ $mhs->ntugas }}"
-                                                                placeholder="0-100"
+                                                                placeholder="{{ $dispPctTugas > 0 ? '0-100' : '- (opsional)' }}"
                                                                 data-row="{{ $loop->index }}"
                                                                 data-type="tugas">
                                                         </td>
                                                         <td>
-                                                            <input type="number" name="nuts[]"
+                                                            <input type="text" inputmode="decimal" name="nuts[]"
                                                                 class="form-control form-control-sm nilai-input nilai-input-cell"
-                                                                min="0" max="100" step="0.01"
                                                                 value="{{ $mhs->nuts }}"
-                                                                placeholder="0-100"
+                                                                placeholder="{{ $dispPctUts > 0 ? '0-100' : '- (opsional)' }}"
                                                                 data-row="{{ $loop->index }}"
                                                                 data-type="uts">
                                                         </td>
                                                         <td>
-                                                            <input type="number" name="nuas[]"
+                                                            <input type="text" inputmode="decimal" name="nuas[]"
                                                                 class="form-control form-control-sm nilai-input nilai-input-cell"
-                                                                min="0" max="100" step="0.01"
                                                                 value="{{ $mhs->nuas }}"
-                                                                placeholder="0-100"
+                                                                placeholder="{{ $dispPctUas > 0 ? '0-100' : '- (opsional)' }}"
                                                                 data-row="{{ $loop->index }}"
                                                                 data-type="uas">
                                                         </td>
@@ -313,17 +330,55 @@
         );
     }
 
+    function parseNilaiInput(raw) {
+        if (raw === null || raw === undefined) return null;
+        const trimmed = String(raw).trim();
+        if (trimmed === '' || trimmed === '-') return null;
+        const normalized = trimmed.replace(',', '.');
+        if (!/^-?\d+(\.\d+)?$/.test(normalized)) return NaN;
+        return parseFloat(normalized);
+    }
+
+    function updatePersentaseLabels() {
+        const { pctTugas, pctUts, pctUas } = getPersentase();
+        const items = [
+            { id: '#label-pct-tugas', pct: pctTugas, type: 'tugas' },
+            { id: '#label-pct-uts',   pct: pctUts,   type: 'uts' },
+            { id: '#label-pct-uas',   pct: pctUas,   type: 'uas' },
+        ];
+        items.forEach(function (item) {
+            const $label = $(item.id);
+            const $inputs = $(`.nilai-input[data-type="${item.type}"]`);
+            if (item.pct > 0) {
+                $label.html(`<span class="text-danger">${item.pct}% · Wajib</span>`);
+                $inputs.attr('placeholder', '0-100');
+            } else {
+                $label.html(`<span class="text-muted">0% · Opsional</span>`);
+                $inputs.attr('placeholder', '- (opsional)');
+            }
+        });
+    }
+
     function hitungNilaiAkhir(row) {
         const { pctTugas, pctUts, pctUas } = getPersentase();
-        const tugas = parseFloat($(`input[name="ntugas[]"][data-row="${row}"]`).val());
-        const uts   = parseFloat($(`input[name="nuts[]"][data-row="${row}"]`).val());
-        const uas   = parseFloat($(`input[name="nuas[]"][data-row="${row}"]`).val());
+        const totalPct = pctTugas + pctUts + pctUas;
+
+        const tugas = parseNilaiInput($(`input[name="ntugas[]"][data-row="${row}"]`).val());
+        const uts   = parseNilaiInput($(`input[name="nuts[]"][data-row="${row}"]`).val());
+        const uas   = parseNilaiInput($(`input[name="nuas[]"][data-row="${row}"]`).val());
 
         const $akhir  = $(`.nakhir-display[data-row="${row}"]`);
         const $huruf  = $(`.nhuruf-display[data-row="${row}"]`);
 
-        if (!isNaN(tugas) && !isNaN(uts) && !isNaN(uas)) {
-            const akhir = ((tugas * pctTugas / 100) + (uts * pctUts / 100) + (uas * pctUas / 100)).toFixed(2);
+        const tugasOk = (pctTugas <= 0) || (tugas !== null && !isNaN(tugas));
+        const utsOk   = (pctUts <= 0)   || (uts !== null && !isNaN(uts));
+        const uasOk   = (pctUas <= 0)   || (uas !== null && !isNaN(uas));
+
+        if (totalPct > 0 && tugasOk && utsOk && uasOk) {
+            const vTugas = (tugas !== null && !isNaN(tugas)) ? tugas : 0;
+            const vUts   = (uts !== null && !isNaN(uts)) ? uts : 0;
+            const vUas   = (uas !== null && !isNaN(uas)) ? uas : 0;
+            const akhir = ((vTugas * pctTugas / 100) + (vUts * pctUts / 100) + (vUas * pctUas / 100)).toFixed(2);
             const huruf = hitungHuruf(parseFloat(akhir));
             $akhir.val(akhir);
             $huruf.val(huruf.label);
@@ -335,31 +390,76 @@
     }
 
     $(document).ready(function () {
-        // Hitung live saat input berubah
+        // Inisialisasi label wajib/opsional berdasarkan persentase
+        updatePersentaseLabels();
+
+        // Hitung live saat input berubah & jaga rentang 0-100
         $(document).on('input', '.nilai-input', function () {
+            const raw = String($(this).val() || '').trim();
+            if (raw !== '' && raw !== '-') {
+                const parsed = parseNilaiInput(raw);
+                if (!isNaN(parsed) && parsed !== null) {
+                    if (parsed > 100) $(this).val(100);
+                    if (parsed < 0)   $(this).val(0);
+                }
+            }
             const row = $(this).data('row');
             hitungNilaiAkhir(row);
         });
 
-        // Rehitung semua nilai saat persentase berubah
+        // Rapikan input saat keluar dari kolom (blur)
+        $(document).on('blur', '.nilai-input', function () {
+            const raw = String($(this).val() || '').trim();
+            if (raw === '' || raw === '-') {
+                $(this).removeClass('is-invalid');
+                return;
+            }
+            const parsed = parseNilaiInput(raw);
+            if (isNaN(parsed)) {
+                $(this).addClass('is-invalid');
+            } else {
+                $(this).removeClass('is-invalid');
+                if (parsed > 100) $(this).val(100);
+                if (parsed < 0)   $(this).val(0);
+            }
+            hitungNilaiAkhir($(this).data('row'));
+        });
+
+        // Rehitung semua nilai & label saat persentase berubah
         $('#pct_tugas, #pct_uts, #pct_uas').on('input', function () {
+            updatePersentaseLabels();
             $('.nilai-input[data-type="tugas"]').each(function () {
                 hitungNilaiAkhir($(this).data('row'));
             });
         });
 
-        // Validasi max 100
-        $(document).on('input', '.nilai-input', function () {
-            let val = parseFloat($(this).val());
-            if (val > 100) $(this).val(100);
-            if (val < 0)   $(this).val(0);
-        });
-
         // Inisialisasi ringkasan grade dari data existing
         updateGradeSummary();
 
-        // Konfirmasi simpan
+        // Konfirmasi & validasi format sebelum simpan
         $('#form-nilai').on('submit', function (e) {
+            let adaInvalid = false;
+            $('.nilai-input').each(function () {
+                const raw = String($(this).val() || '').trim();
+                if (raw === '' || raw === '-') {
+                    $(this).removeClass('is-invalid');
+                    return;
+                }
+                const parsed = parseNilaiInput(raw);
+                if (isNaN(parsed) || parsed < 0 || parsed > 100) {
+                    $(this).addClass('is-invalid');
+                    adaInvalid = true;
+                } else {
+                    $(this).removeClass('is-invalid');
+                }
+            });
+
+            if (adaInvalid) {
+                e.preventDefault();
+                alert('Terdapat nilai yang tidak valid. Isi angka 0-100, kosongkan, atau isi "-" untuk tanpa nilai.');
+                return;
+            }
+
             if (!confirm('Simpan semua nilai yang telah diinput?')) {
                 e.preventDefault();
             }

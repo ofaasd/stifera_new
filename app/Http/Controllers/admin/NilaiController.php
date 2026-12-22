@@ -210,17 +210,12 @@ class NilaiController extends Controller
         $pct_uas = $persentase ? (float) $persentase->nuas : 35;
 
         foreach ($nims as $i => $nim) {
-            $nt = isset($ntugas[$i]) && $ntugas[$i] !== '' ? (float) $ntugas[$i] : null;
-            $nu = isset($nuts[$i]) && $nuts[$i] !== '' ? (float) $nuts[$i] : null;
-            $nua = isset($nuas[$i]) && $nuas[$i] !== '' ? (float) $nuas[$i] : null;
+            $nt = $this->normalizeScore($ntugas[$i] ?? null);
+            $nu = $this->normalizeScore($nuts[$i] ?? null);
+            $nua = $this->normalizeScore($nuas[$i] ?? null);
 
-            // Hitung nilai akhir jika semua nilai ada
-            $nakhir = null;
-            $nhuruf = null;
-            if ($nt !== null && $nu !== null && $nua !== null) {
-                $nakhir = round(($nt * $pct_tugas / 100) + ($nu * $pct_uts / 100) + ($nua * $pct_uas / 100), 2);
-                $nhuruf = $this->hitungHuruf($nakhir);
-            }
+            // Hitung nilai akhir berdasarkan komponen dengan persentase > 0
+            [$nakhir, $nhuruf] = $this->hitungNilaiAkhir($nt, $nu, $nua, $pct_tugas, $pct_uts, $pct_uas);
 
             DB::table('master_nilai')->updateOrInsert(
                 [
@@ -400,12 +395,7 @@ class NilaiController extends Controller
             $nu = $row['nuts'];
             $na = $row['nuas'];
 
-            $nakhir = null;
-            $nhuruf = null;
-            if ($nt !== null && $nu !== null && $na !== null) {
-                $nakhir = round(($nt * $pctTugas / 100) + ($nu * $pctUts / 100) + ($na * $pctUas / 100), 2);
-                $nhuruf = $this->hitungHuruf($nakhir);
-            }
+            [$nakhir, $nhuruf] = $this->hitungNilaiAkhir($nt, $nu, $na, $pctTugas, $pctUts, $pctUas);
 
             DB::table('master_nilai')->updateOrInsert(
                 [
@@ -561,7 +551,7 @@ class NilaiController extends Controller
         if ($value === null)
             return null;
         $v = trim((string) $value);
-        if ($v === '')
+        if ($v === '' || $v === '-')
             return null;
         $v = str_replace(',', '.', $v);
         if (!is_numeric($v))
@@ -572,6 +562,35 @@ class NilaiController extends Controller
         if ($n > 100)
             $n = 100;
         return $n;
+    }
+
+    /**
+     * Hitung nilai akhir dan huruf hanya berdasarkan komponen dengan persentase > 0.
+     * Komponen dengan persentase 0 boleh kosong / null (atau diisi "-").
+     */
+    private function hitungNilaiAkhir(?float $nt, ?float $nu, ?float $na, float $pctTugas, float $pctUts, float $pctUas): array
+    {
+        $totalPct = $pctTugas + $pctUts + $pctUas;
+        if ($totalPct <= 0) {
+            return [null, null];
+        }
+
+        $tugasOk = ($pctTugas <= 0) || ($nt !== null);
+        $utsOk = ($pctUts <= 0) || ($nu !== null);
+        $uasOk = ($pctUas <= 0) || ($na !== null);
+
+        if (!$tugasOk || !$utsOk || !$uasOk) {
+            return [null, null];
+        }
+
+        $nakhir = round(
+            (($nt ?? 0) * $pctTugas / 100)
+            + (($nu ?? 0) * $pctUts / 100)
+            + (($na ?? 0) * $pctUas / 100),
+            2
+        );
+
+        return [$nakhir, $this->hitungHuruf($nakhir)];
     }
 
     /**
