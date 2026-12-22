@@ -67,6 +67,10 @@ class TblJadwalUjian extends Model
 		'nama_pengawas_uts',
 		'nama_pengawas_uas',
 		'master_paraf_uts',
-		'master_paraf_uas'
+		'master_paraf_uas',
+		'nama_pengawas_2_uts',
+		'nama_pengawas_2_uas',
+		'master_paraf_2_uts',
+		'master_paraf_2_uas'
 	];
 }

@@ -156,6 +156,8 @@ class PengawasUjianController extends Controller
         $catatanPengawas = $pengaturan->{'catatan_pengawas_' . $jenis} ?? '';
         $namaPengawas = $pengaturan->{'nama_pengawas_' . $jenis} ?? '';
         $masterParaf = $pengaturan->{'master_paraf_' . $jenis} ?? '';
+        $namaPengawas2 = $pengaturan->{'nama_pengawas_2_' . $jenis} ?? '';
+        $masterParaf2 = $pengaturan->{'master_paraf_2_' . $jenis} ?? '';
 
         return view('pengawas.ujian', [
             'jenis' => $jenis,
@@ -173,6 +175,8 @@ class PengawasUjianController extends Controller
             'catatanPengawas' => $catatanPengawas,
             'namaPengawas' => $namaPengawas,
             'masterParaf' => $masterParaf,
+            'namaPengawas2' => $namaPengawas2,
+            'masterParaf2' => $masterParaf2,
         ]);
     }
 
@@ -271,18 +275,39 @@ class PengawasUjianController extends Controller
         $catatan = $request->input('catatan');
         $namaPengawas = $request->input('nama_pengawas');
         $masterParaf = $request->input('master_paraf');
+        $namaPengawas2 = $request->input('nama_pengawas_2');
+        $masterParaf2 = $request->input('master_paraf_2');
+        $hapusMasterParaf = $request->boolean('hapus_master_paraf');
+        $hapusMasterParaf2 = $request->boolean('hapus_master_paraf_2');
 
-        $updateData = [
-            'catatan_pengawas_' . $jenis => $catatan,
-            'nama_pengawas_' . $jenis => $namaPengawas,
-            'log' => now(),
-        ];
+        $updateData = [];
 
-        if (!empty($masterParaf)) {
-            $updateData['master_paraf_' . $jenis] = $masterParaf;
+        if (Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis) && $request->has('catatan')) {
+            $updateData['catatan_pengawas_' . $jenis] = $catatan;
+        }
+        if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_' . $jenis) && $request->has('nama_pengawas')) {
+            $updateData['nama_pengawas_' . $jenis] = $namaPengawas;
+        }
+        if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_' . $jenis)) {
+            if ($hapusMasterParaf) {
+                $updateData['master_paraf_' . $jenis] = null;
+            } elseif (!empty($masterParaf) && $this->isValidSignatureDataUri($masterParaf)) {
+                $updateData['master_paraf_' . $jenis] = $masterParaf;
+            }
+        }
+        if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_2_' . $jenis) && $request->has('nama_pengawas_2')) {
+            $updateData['nama_pengawas_2_' . $jenis] = $namaPengawas2;
+        }
+        if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_2_' . $jenis)) {
+            if ($hapusMasterParaf2) {
+                $updateData['master_paraf_2_' . $jenis] = null;
+            } elseif (!empty($masterParaf2) && $this->isValidSignatureDataUri($masterParaf2)) {
+                $updateData['master_paraf_2_' . $jenis] = $masterParaf2;
+            }
         }
 
-        if (Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis)) {
+        if (!empty($updateData)) {
+            $updateData['log'] = now();
             DB::table('tbl_jadwal_ujian')
                 ->where('id', $pengaturan->id)
                 ->update($updateData);
@@ -293,6 +318,7 @@ class PengawasUjianController extends Controller
             'message' => 'Berita acara ujian berhasil disimpan.',
             'catatan' => $catatan,
             'nama_pengawas' => $namaPengawas,
+            'nama_pengawas_2' => $namaPengawas2,
         ]);
     }
 
@@ -317,22 +343,52 @@ class PengawasUjianController extends Controller
 
         $this->ensureBeritaAcaraColumns();
 
-        // Ambil data catatan, nama pengawas, master paraf dari request atau dari database
-        $catatan = trim((string) $request->input('catatan', $pengaturan->{'catatan_pengawas_' . $jenis} ?? ''));
-        $namaPengawas = trim((string) $request->input('nama_pengawas', $pengaturan->{'nama_pengawas_' . $jenis} ?? ''));
-        $masterParaf = trim((string) $request->input('master_paraf', $pengaturan->{'master_paraf_' . $jenis} ?? ''));
+        // Ambil data catatan, nama pengawas 1 & 2, master paraf 1 & 2 dari request atau dari database
+        $catatan = $request->has('catatan')
+            ? trim((string) $request->input('catatan'))
+            : trim((string) ($pengaturan->{'catatan_pengawas_' . $jenis} ?? ''));
+        $namaPengawas = $request->has('nama_pengawas')
+            ? trim((string) $request->input('nama_pengawas'))
+            : trim((string) ($pengaturan->{'nama_pengawas_' . $jenis} ?? ''));
+        $masterParaf = $request->has('master_paraf')
+            ? trim((string) $request->input('master_paraf'))
+            : trim((string) ($pengaturan->{'master_paraf_' . $jenis} ?? ''));
+        $namaPengawas2 = $request->has('nama_pengawas_2')
+            ? trim((string) $request->input('nama_pengawas_2'))
+            : trim((string) ($pengaturan->{'nama_pengawas_2_' . $jenis} ?? ''));
+        $masterParaf2 = $request->has('master_paraf_2')
+            ? trim((string) $request->input('master_paraf_2'))
+            : trim((string) ($pengaturan->{'master_paraf_2_' . $jenis} ?? ''));
 
-        // Simpan ke DB jika dikirim via POST
-        if ($request->isMethod('post') && Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis)) {
-            $updateData = [
-                'catatan_pengawas_' . $jenis => $catatan,
-                'nama_pengawas_' . $jenis => $namaPengawas,
-                'log' => now(),
-            ];
-            if (!empty($masterParaf)) {
+        if ($masterParaf !== '' && !$this->isValidSignatureDataUri($masterParaf)) {
+            $masterParaf = '';
+        }
+        if ($masterParaf2 !== '' && !$this->isValidSignatureDataUri($masterParaf2)) {
+            $masterParaf2 = '';
+        }
+
+        // Simpan ke DB jika dikirim via POST (aman walau kolom pengawas 2 belum dibuat manual)
+        if ($request->isMethod('post')) {
+            $updateData = [];
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis)) {
+                $updateData['catatan_pengawas_' . $jenis] = $catatan;
+            }
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_' . $jenis)) {
+                $updateData['nama_pengawas_' . $jenis] = $namaPengawas;
+            }
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_' . $jenis) && $masterParaf !== '') {
                 $updateData['master_paraf_' . $jenis] = $masterParaf;
             }
-            DB::table('tbl_jadwal_ujian')->where('id', $pengaturan->id)->update($updateData);
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_2_' . $jenis)) {
+                $updateData['nama_pengawas_2_' . $jenis] = $namaPengawas2;
+            }
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_2_' . $jenis) && $masterParaf2 !== '') {
+                $updateData['master_paraf_2_' . $jenis] = $masterParaf2;
+            }
+            if (!empty($updateData)) {
+                $updateData['log'] = now();
+                DB::table('tbl_jadwal_ujian')->where('id', $pengaturan->id)->update($updateData);
+            }
         }
 
         $jadwal = DB::table('master_jadwal_temp as mjt')
@@ -482,6 +538,8 @@ class PengawasUjianController extends Controller
             'catatan' => $catatan,
             'namaPengawas' => $namaPengawas,
             'masterParaf' => $masterParaf,
+            'namaPengawas2' => $namaPengawas2,
+            'masterParaf2' => $masterParaf2,
             'namaKetuaSekolah' => $namaKetuaSekolah,
             'nipKetuaSekolah' => $nipKetuaSekolah,
             'tglCetak' => $tglCetak,
@@ -536,21 +594,58 @@ class PengawasUjianController extends Controller
     }
 
     /**
+     * Validasi format Data URI gambar tanda tangan (base64 PNG/JPEG).
+     */
+    private function isValidSignatureDataUri(string $dataUri): bool
+    {
+        return (bool) preg_match('/^data:image\/(png|jpe?g);base64,[A-Za-z0-9+\/=]+$/', $dataUri);
+    }
+
+    /**
      * Memastikan kolom-kolom berita acara pengawas tersedia pada tbl_jadwal_ujian.
      */
     private function ensureBeritaAcaraColumns(): void
     {
         try {
-            if (Schema::hasTable('tbl_jadwal_ujian') && !Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_uts')) {
-                Schema::table('tbl_jadwal_ujian', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->text('catatan_pengawas_uts')->nullable();
-                    $table->text('catatan_pengawas_uas')->nullable();
-                    $table->string('nama_pengawas_uts', 150)->nullable();
-                    $table->string('nama_pengawas_uas', 150)->nullable();
-                    $table->longText('master_paraf_uts')->nullable();
-                    $table->longText('master_paraf_uas')->nullable();
-                });
+            if (!Schema::hasTable('tbl_jadwal_ujian')) {
+                return;
             }
+
+            $missingColumns = [];
+            $requiredColumns = [
+                'catatan_pengawas_uts' => 'text',
+                'catatan_pengawas_uas' => 'text',
+                'nama_pengawas_uts' => 'string',
+                'nama_pengawas_uas' => 'string',
+                'master_paraf_uts' => 'longText',
+                'master_paraf_uas' => 'longText',
+                'nama_pengawas_2_uts' => 'string',
+                'nama_pengawas_2_uas' => 'string',
+                'master_paraf_2_uts' => 'longText',
+                'master_paraf_2_uas' => 'longText',
+            ];
+
+            foreach ($requiredColumns as $col => $type) {
+                if (!Schema::hasColumn('tbl_jadwal_ujian', $col)) {
+                    $missingColumns[$col] = $type;
+                }
+            }
+
+            if (empty($missingColumns)) {
+                return;
+            }
+
+            Schema::table('tbl_jadwal_ujian', function (\Illuminate\Database\Schema\Blueprint $table) use ($missingColumns) {
+                foreach ($missingColumns as $col => $type) {
+                    if ($type === 'string') {
+                        $table->string($col, 150)->nullable();
+                    } elseif ($type === 'longText') {
+                        $table->longText($col)->nullable();
+                    } else {
+                        $table->text($col)->nullable();
+                    }
+                }
+            });
         } catch (\Throwable $e) {
             // Abaikan jika tidak memiliki izin DDL langsung
         }

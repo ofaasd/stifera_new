@@ -265,32 +265,86 @@
     </div>
 
     {{-- Tanda Tangan Mengetahui & Pengawas --}}
-    <table class="signature-table">
-        <tr>
-            <td style="width: 52%;">
-                Mengetahui,<br>
-                Ketua Sekolah Tinggi Ilmu Farmasi Nusaputera,<br><br><br><br><br>
-                <strong style="text-decoration: underline;">{{ $namaKetuaSekolah }}</strong><br>
-                NIP. {{ $nipKetuaSekolah }}
-            </td>
-            <td style="width: 48%; padding-left: 30px;">
-                Semarang, {{ $tglCetak }}<br>
-                Pengawas,<br>
-                @if(!empty($masterParaf))
-                    <div style="margin: 3px 0;">
-                        <img src="{{ $masterParaf }}" style="max-height: 52px; max-width: 130px;" alt="Paraf Pengawas">
-                    </div>
-                @else
-                    <br><br><br><br><br>
-                @endif
-                @if(!empty($namaPengawas))
-                    <strong style="text-decoration: underline;">{{ $namaPengawas }}</strong>
-                @else
-                    _________________________________________
-                @endif
-            </td>
-        </tr>
-    </table>
+    @php
+        $adaPengawas2 = !empty(trim((string) ($namaPengawas2 ?? ''))) || !empty($masterParaf2 ?? '');
+    @endphp
+    @if($adaPengawas2)
+        <table class="signature-table">
+            <tr>
+                <td style="width: 50%; text-align: center; padding-right: 12px;">
+                    &nbsp;<br>
+                    Pengawas 1,
+                </td>
+                <td style="width: 50%; text-align: center; padding-left: 12px;">
+                    Semarang, {{ $tglCetak }}<br>
+                    Pengawas 2,
+                </td>
+            </tr>
+            <tr>
+                <td style="width: 50%; height: 60px; text-align: center; vertical-align: middle; padding-right: 12px;">
+                    @if(!empty($masterParaf))
+                        <img src="{{ $masterParaf }}" style="max-height: 52px; max-width: 140px;" alt="Paraf Pengawas 1">
+                    @endif
+                </td>
+                <td style="width: 50%; height: 60px; text-align: center; vertical-align: middle; padding-left: 12px;">
+                    @if(!empty($masterParaf2))
+                        <img src="{{ $masterParaf2 }}" style="max-height: 52px; max-width: 140px;" alt="Paraf Pengawas 2">
+                    @endif
+                </td>
+            </tr>
+            <tr>
+                <td style="width: 50%; text-align: center; padding-right: 12px;">
+                    @if(!empty($namaPengawas))
+                        <strong style="text-decoration: underline;">{{ $namaPengawas }}</strong>
+                    @else
+                        ________________________________
+                    @endif
+                </td>
+                <td style="width: 50%; text-align: center; padding-left: 12px;">
+                    @if(!empty($namaPengawas2))
+                        <strong style="text-decoration: underline;">{{ $namaPengawas2 }}</strong>
+                    @else
+                        ________________________________
+                    @endif
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2" style="text-align: center; padding-top: 24px;">
+                    Mengetahui,<br>
+                    Ketua Sekolah Tinggi Ilmu Farmasi Nusaputera,<br><br><br><br><br>
+                    <strong style="text-decoration: underline;">{{ $namaKetuaSekolah }}</strong><br>
+                    NIP. {{ $nipKetuaSekolah }}
+                </td>
+            </tr>
+        </table>
+    @else
+        <table class="signature-table">
+            <tr>
+                <td style="width: 52%;">
+                    Mengetahui,<br>
+                    Ketua Sekolah Tinggi Ilmu Farmasi Nusaputera,<br><br><br><br><br>
+                    <strong style="text-decoration: underline;">{{ $namaKetuaSekolah }}</strong><br>
+                    NIP. {{ $nipKetuaSekolah }}
+                </td>
+                <td style="width: 48%; padding-left: 30px;">
+                    Semarang, {{ $tglCetak }}<br>
+                    Pengawas,<br>
+                    @if(!empty($masterParaf))
+                        <div style="margin: 3px 0;">
+                            <img src="{{ $masterParaf }}" style="max-height: 52px; max-width: 130px;" alt="Paraf Pengawas">
+                        </div>
+                    @else
+                        <br><br><br><br><br>
+                    @endif
+                    @if(!empty($namaPengawas))
+                        <strong style="text-decoration: underline;">{{ $namaPengawas }}</strong>
+                    @else
+                        _________________________________________
+                    @endif
+                </td>
+            </tr>
+        </table>
+    @endif
 
     {{-- ============================================================== --}}
     {{-- HALAMAN 2: DAFTAR HADIR & STATUS PARAF MAHASISWA              --}}

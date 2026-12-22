@@ -216,6 +216,8 @@
                         <input type="hidden" name="catatan" id="pdf-input-catatan" value="{{ $catatanPengawas ?? '' }}">
                         <input type="hidden" name="nama_pengawas" id="pdf-input-nama-pengawas" value="{{ $namaPengawas ?? '' }}">
                         <input type="hidden" name="master_paraf" id="pdf-input-master-paraf" value="{{ $masterParaf ?? '' }}">
+                        <input type="hidden" name="nama_pengawas_2" id="pdf-input-nama-pengawas-2" value="{{ $namaPengawas2 ?? '' }}">
+                        <input type="hidden" name="master_paraf_2" id="pdf-input-master-paraf-2" value="{{ $masterParaf2 ?? '' }}">
                         <button type="submit" id="btn-download-pdf-header" class="btn btn-danger btn-sm rounded-pill shadow-sm text-white px-3 fw-semibold">
                             <i class="fa-solid fa-file-pdf me-1"></i> Download Berita Acara & Presensi (PDF)
                         </button>
@@ -343,7 +345,7 @@
                     <div class="row g-3 g-md-4 align-items-center">
                         <div class="col-lg-5 col-md-6 col-12">
                             <label class="form-label fw-bold small text-muted text-uppercase mb-1">
-                                <i class="fa-solid fa-pencil me-1"></i>Gambar Paraf Anda di Kanvas:
+                                <i class="fa-solid fa-pencil me-1"></i>Gambar Paraf Pengawas 1 (Utama):
                             </label>
                             <div class="signature-wrapper shadow-sm">
                                 <canvas id="master-canvas" class="signature-canvas" height="150"></canvas>
@@ -360,7 +362,7 @@
 
                         <div class="col-lg-7 col-md-6 col-12">
                             <div class="p-3 border rounded bg-white shadow-sm">
-                                <h6 class="fw-bold mb-2 text-dark"><i class="fa-solid fa-stamp me-1 text-primary"></i>Status Master Paraf Saat Ini:</h6>
+                                <h6 class="fw-bold mb-2 text-dark"><i class="fa-solid fa-stamp me-1 text-primary"></i>Status Master Paraf Pengawas 1:</h6>
                                 <div id="master-preview-box" class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
                                     <div class="p-2 border rounded bg-light text-center w-100 w-sm-auto" style="min-width: 140px; min-height: 70px; display: flex; align-items: center; justify-content: center;">
                                         <img id="master-preview-img" src="" alt="Preview Master Paraf" style="max-height: 60px; max-width: 130px; display: none; object-fit: contain;">
@@ -369,6 +371,9 @@
                                     <div class="w-100">
                                         <div id="master-status-text" class="text-muted small mb-2">
                                             Silakan gambar dan simpan master paraf Anda pada kanvas di samping.
+                                        </div>
+                                        <div class="small text-muted mb-2">
+                                            <i class="fa-solid fa-circle-info me-1 text-primary"></i>Paraf Pengawas 1 digunakan untuk <strong>kartu ujian / presensi mahasiswa</strong> dan <strong>Berita Acara PDF</strong>.
                                         </div>
                                         <div class="d-flex flex-wrap gap-2">
                                             <button type="button" id="btn-apply-all-master" class="btn btn-success btn-sm rounded-pill disabled shadow-sm" disabled>
@@ -394,13 +399,24 @@
                                 </h6>
                                 <div class="row g-3">
                                     <div class="col-md-4 col-12">
-                                        <label class="form-label small fw-semibold text-muted text-uppercase mb-1">
-                                            <i class="fa-solid fa-user-pen me-1"></i>Nama Pengawas Ujian
-                                        </label>
-                                        <input type="text" id="master-nama-pengawas"
-                                            class="form-control form-control-sm"
-                                            placeholder="Nama lengkap pengawas..."
-                                            value="{{ $namaPengawas ?? '' }}">
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-semibold text-muted text-uppercase mb-1">
+                                                <i class="fa-solid fa-user-pen me-1"></i>Nama Pengawas 1
+                                            </label>
+                                            <input type="text" id="master-nama-pengawas"
+                                                class="form-control form-control-sm"
+                                                placeholder="Nama lengkap pengawas 1..."
+                                                value="{{ $namaPengawas ?? '' }}">
+                                        </div>
+                                        <div>
+                                            <label class="form-label small fw-semibold text-muted text-uppercase mb-1">
+                                                <i class="fa-solid fa-user-plus me-1"></i>Nama Pengawas 2 <span class="text-muted fw-normal text-lowercase">(opsional)</span>
+                                            </label>
+                                            <input type="text" id="master-nama-pengawas-2"
+                                                class="form-control form-control-sm"
+                                                placeholder="Kosongkan jika hanya 1 pengawas..."
+                                                value="{{ $namaPengawas2 ?? '' }}">
+                                        </div>
                                     </div>
                                     <div class="col-md-8 col-12">
                                         <label class="form-label small fw-semibold text-muted text-uppercase mb-1">
@@ -408,11 +424,57 @@
                                         </label>
                                         <textarea id="master-catatan-berita-acara"
                                             class="form-control form-control-sm"
-                                            rows="3"
+                                            rows="4"
                                             placeholder="Isi catatan/kejadian selama ujian berlangsung...">{{ $catatanPengawas ?? '' }}</textarea>
                                     </div>
                                 </div>
-                                <div class="d-flex justify-content-end mt-2">
+
+                                {{-- Paraf Pengawas 2 (Opsional - Hanya untuk PDF Berita Acara) --}}
+                                <hr class="my-3">
+                                <div class="row g-3 align-items-center">
+                                    <div class="col-lg-5 col-md-6 col-12">
+                                        <label class="form-label fw-bold small text-muted text-uppercase mb-1">
+                                            <i class="fa-solid fa-pen-nib me-1"></i>Tanda Tangan Pengawas 2 <span class="text-muted fw-normal text-lowercase">(opsional)</span>:
+                                        </label>
+                                        <div class="signature-wrapper shadow-sm">
+                                            <canvas id="master-canvas-2" class="signature-canvas" height="150"></canvas>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mt-2">
+                                            <button type="button" id="btn-clear-master-2" class="btn btn-outline-secondary btn-sm rounded-pill">
+                                                <i class="fa-solid fa-eraser me-1"></i> Bersihkan
+                                            </button>
+                                            <button type="button" id="btn-save-master-2" class="btn btn-primary btn-sm rounded-pill shadow-sm">
+                                                <i class="fa-solid fa-check me-1"></i> Simpan Paraf Pengawas 2
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-7 col-md-6 col-12">
+                                        <div class="p-3 border rounded bg-light-subtle">
+                                            <h6 class="fw-bold mb-2 text-dark small text-uppercase">
+                                                <i class="fa-solid fa-stamp me-1 text-secondary"></i>Status Paraf Pengawas 2:
+                                            </h6>
+                                            <div id="master-preview-box-2" class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
+                                                <div class="p-2 border rounded bg-white text-center w-100 w-sm-auto" style="min-width: 140px; min-height: 70px; display: flex; align-items: center; justify-content: center;">
+                                                    <img id="master-preview-img-2" src="" alt="Preview Paraf Pengawas 2" style="max-height: 60px; max-width: 130px; display: none; object-fit: contain;">
+                                                    <span id="master-preview-placeholder-2" class="text-muted small">Belum ada paraf</span>
+                                                </div>
+                                                <div class="w-100">
+                                                    <div id="master-status-text-2" class="text-muted small mb-2">
+                                                        Opsional. Kosongkan jika hanya ada 1 pengawas ujian.
+                                                    </div>
+                                                    <div class="small text-muted mb-2">
+                                                        <i class="fa-solid fa-file-pdf me-1 text-danger"></i>Nama & tanda tangan Pengawas 2 <strong>hanya muncul di Berita Acara PDF</strong>. Kartu ujian mahasiswa tetap hanya menggunakan tanda tangan Pengawas 1.
+                                                    </div>
+                                                    <button type="button" id="btn-delete-master-2" class="btn btn-outline-danger btn-sm rounded-pill d-none">
+                                                        <i class="fa-solid fa-trash me-1"></i> Hapus Paraf Pengawas 2
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-end mt-3">
                                     <button type="button" id="btn-save-berita-acara" class="btn btn-primary btn-sm rounded-pill shadow-sm">
                                         <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Catatan Berita Acara
                                     </button>
@@ -865,28 +927,46 @@
                 applyFilters();
             });
 
-            // ── Master Signature Pad Setup ────────────────────────────────────────
+            // ── Master Signature Pad Setup (Pengawas 1 & Pengawas 2) ──────────────
+            const simpanBeritaAcaraUrl = '{{ route("pengawas.ujian.simpan-berita-acara", ["jenis" => $jenis, "token" => $token]) }}';
+            const dbCatatan      = @json($catatanPengawas ?? null);
+            const dbNama         = @json($namaPengawas ?? null);
+            const dbMasterParaf  = @json($masterParaf ?? null);
+            const dbNama2        = @json($namaPengawas2 ?? null);
+            const dbMasterParaf2 = @json($masterParaf2 ?? null);
+
             const masterCanvas = document.getElementById('master-canvas');
             const masterPad = new SignaturePad(masterCanvas, { 
                 backgroundColor: 'rgba(255, 255, 255, 0)',
                 penColor: 'rgb(0, 0, 0)'
             });
 
-            function resizeMasterCanvas() {
-                if (!masterCanvas) return;
+            const masterCanvas2 = document.getElementById('master-canvas-2');
+            const masterPad2 = new SignaturePad(masterCanvas2, { 
+                backgroundColor: 'rgba(255, 255, 255, 0)',
+                penColor: 'rgb(0, 0, 0)'
+            });
+
+            function resizeCanvasWithPad(canvasEl, padInstance) {
+                if (!canvasEl) return;
                 const ratio = Math.max(window.devicePixelRatio || 1, 1);
-                const rect = masterCanvas.getBoundingClientRect();
+                const rect = canvasEl.getBoundingClientRect();
                 if (rect.width === 0) return;
 
-                const data = masterPad.toData();
-                masterCanvas.width = rect.width * ratio;
-                masterCanvas.height = (rect.height || 150) * ratio;
-                const ctx = masterCanvas.getContext('2d');
+                const data = padInstance.toData();
+                canvasEl.width = rect.width * ratio;
+                canvasEl.height = (rect.height || 150) * ratio;
+                const ctx = canvasEl.getContext('2d');
                 ctx.scale(ratio, ratio);
-                masterPad.clear();
+                padInstance.clear();
                 if (data && data.length > 0) {
-                    masterPad.fromData(data);
+                    padInstance.fromData(data);
                 }
+            }
+
+            function resizeMasterCanvas() {
+                resizeCanvasWithPad(masterCanvas, masterPad);
+                resizeCanvasWithPad(masterCanvas2, masterPad2);
             }
             window.addEventListener('resize', resizeMasterCanvas);
             $('#collapseMasterParaf').on('shown.bs.collapse', function () {
@@ -897,10 +977,15 @@
             $('#btn-clear-master').on('click', function () {
                 masterPad.clear();
             });
+            $('#btn-clear-master-2').on('click', function () {
+                masterPad2.clear();
+            });
 
-            // LocalStorage key for this token
-            const masterStorageKey = 'master_paraf_' + '{{ $token }}';
-            let activeMasterParaf = localStorage.getItem(masterStorageKey) || null;
+            // LocalStorage keys for this token
+            const masterStorageKey  = 'master_paraf_' + '{{ $token }}';
+            const masterStorageKey2 = 'master_paraf_2_' + '{{ $token }}';
+            let activeMasterParaf  = localStorage.getItem(masterStorageKey) || (dbMasterParaf || null);
+            let activeMasterParaf2 = localStorage.getItem(masterStorageKey2) || (dbMasterParaf2 || null);
 
             function updateMasterUI() {
                 if (activeMasterParaf) {
@@ -919,7 +1004,22 @@
                     $('.btn-apply-master-row').addClass('d-none');
                 }
             }
+
+            function updateMasterUI2() {
+                if (activeMasterParaf2) {
+                    $('#master-preview-img-2').attr('src', activeMasterParaf2).show();
+                    $('#master-preview-placeholder-2').hide();
+                    $('#master-status-text-2').html('<span class="text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i>Paraf Pengawas 2 Aktif</span>. Akan tampil di Berita Acara PDF.');
+                    $('#btn-delete-master-2').removeClass('d-none');
+                } else {
+                    $('#master-preview-img-2').hide().attr('src', '');
+                    $('#master-preview-placeholder-2').show();
+                    $('#master-status-text-2').text('Opsional. Kosongkan jika hanya ada 1 pengawas ujian.');
+                    $('#btn-delete-master-2').addClass('d-none');
+                }
+            }
             updateMasterUI();
+            updateMasterUI2();
 
             $('#btn-save-master').on('click', function () {
                 if (masterPad.isEmpty()) {
@@ -929,28 +1029,74 @@
                 activeMasterParaf = masterPad.toDataURL('image/png');
                 localStorage.setItem(masterStorageKey, activeMasterParaf);
                 updateMasterUI();
-                showToast('<i class="fa-solid fa-circle-check me-1"></i> Master paraf berhasil disimpan!');
+                $.ajax({
+                    url: simpanBeritaAcaraUrl,
+                    type: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken },
+                    data: { master_paraf: activeMasterParaf },
+                    dataType: 'json'
+                });
+                showToast('<i class="fa-solid fa-circle-check me-1"></i> Master paraf Pengawas 1 berhasil disimpan!');
             });
 
             $('#btn-delete-master').on('click', function () {
-                if (confirm('Hapus master paraf yang tersimpan?')) {
+                if (confirm('Hapus master paraf Pengawas 1 yang tersimpan?')) {
                     localStorage.removeItem(masterStorageKey);
                     activeMasterParaf = null;
                     masterPad.clear();
                     updateMasterUI();
-                    showToast('Master paraf telah dihapus.');
+                    $.ajax({
+                        url: simpanBeritaAcaraUrl,
+                        type: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrfToken },
+                        data: { hapus_master_paraf: 1 },
+                        dataType: 'json'
+                    });
+                    showToast('Master paraf Pengawas 1 telah dihapus.');
                 }
             });
 
-            // ── Berita Acara Ujian (Catatan + Nama Pengawas) ──────────────────────
-            const simpanBeritaAcaraUrl = '{{ route("pengawas.ujian.simpan-berita-acara", ["jenis" => $jenis, "token" => $token]) }}';
+            $('#btn-save-master-2').on('click', function () {
+                if (masterPad2.isEmpty()) {
+                    alert('Silakan gambar paraf Pengawas 2 terlebih dahulu.');
+                    return;
+                }
+                activeMasterParaf2 = masterPad2.toDataURL('image/png');
+                localStorage.setItem(masterStorageKey2, activeMasterParaf2);
+                updateMasterUI2();
+                $.ajax({
+                    url: simpanBeritaAcaraUrl,
+                    type: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken },
+                    data: { master_paraf_2: activeMasterParaf2 },
+                    dataType: 'json'
+                });
+                showToast('<i class="fa-solid fa-circle-check me-1"></i> Paraf Pengawas 2 berhasil disimpan!');
+            });
+
+            $('#btn-delete-master-2').on('click', function () {
+                if (confirm('Hapus tanda tangan Pengawas 2 yang tersimpan?')) {
+                    localStorage.removeItem(masterStorageKey2);
+                    activeMasterParaf2 = null;
+                    masterPad2.clear();
+                    updateMasterUI2();
+                    $.ajax({
+                        url: simpanBeritaAcaraUrl,
+                        type: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrfToken },
+                        data: { hapus_master_paraf_2: 1 },
+                        dataType: 'json'
+                    });
+                    showToast('Paraf Pengawas 2 telah dihapus.');
+                }
+            });
+
+            // ── Berita Acara Ujian (Catatan + Nama Pengawas 1 & 2) ────────────────
             const storageKeyCatatan = 'catatan_berita_acara_' + '{{ $token }}';
             const storageKeyNama    = 'nama_pengawas_' + '{{ $token }}';
+            const storageKeyNama2   = 'nama_pengawas_2_' + '{{ $token }}';
 
             // Inisialisasi nilai: DB lebih diutamakan, fallback ke localStorage
-            const dbCatatan = @json($catatanPengawas ?? null);
-            const dbNama    = @json($namaPengawas ?? null);
-
             if (dbCatatan !== null && dbCatatan !== '') {
                 $('#master-catatan-berita-acara').val(dbCatatan);
             } else {
@@ -965,6 +1111,13 @@
                 if (lsNama) $('#master-nama-pengawas').val(lsNama);
             }
 
+            if (dbNama2 !== null && dbNama2 !== '') {
+                $('#master-nama-pengawas-2').val(dbNama2);
+            } else {
+                const lsNama2 = localStorage.getItem(storageKeyNama2);
+                if (lsNama2) $('#master-nama-pengawas-2').val(lsNama2);
+            }
+
             // Auto-simpan ke localStorage saat diketik
             $('#master-catatan-berita-acara').on('input', function () {
                 localStorage.setItem(storageKeyCatatan, $(this).val());
@@ -972,26 +1125,39 @@
             $('#master-nama-pengawas').on('input', function () {
                 localStorage.setItem(storageKeyNama, $(this).val());
             });
+            $('#master-nama-pengawas-2').on('input', function () {
+                localStorage.setItem(storageKeyNama2, $(this).val());
+            });
 
             // Simpan ke DB via AJAX
             $('#btn-save-berita-acara').on('click', function () {
                 const btn = $(this);
                 const catatan = $('#master-catatan-berita-acara').val().trim();
                 const namaPengawas = $('#master-nama-pengawas').val().trim();
+                const namaPengawas2 = $('#master-nama-pengawas-2').val().trim();
 
                 btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...');
+
+                const payload = {
+                    catatan: catatan,
+                    nama_pengawas: namaPengawas,
+                    nama_pengawas_2: namaPengawas2
+                };
+                if (activeMasterParaf) payload.master_paraf = activeMasterParaf;
+                if (activeMasterParaf2) payload.master_paraf_2 = activeMasterParaf2;
 
                 $.ajax({
                     url: simpanBeritaAcaraUrl,
                     type: 'POST',
                     headers: { 'X-CSRF-TOKEN': csrfToken },
-                    data: { catatan: catatan, nama_pengawas: namaPengawas },
+                    data: payload,
                     dataType: 'json',
                     success: function (res) {
                         btn.prop('disabled', false).html('<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Catatan Berita Acara');
                         if (res.success) {
                             localStorage.setItem(storageKeyCatatan, catatan);
                             localStorage.setItem(storageKeyNama, namaPengawas);
+                            localStorage.setItem(storageKeyNama2, namaPengawas2);
                             showToast('<i class="fa-solid fa-circle-check me-1"></i> Catatan berita acara berhasil disimpan!');
                         } else {
                             showToast('<i class="fa-solid fa-triangle-exclamation me-1"></i> ' + (res.message || 'Gagal menyimpan.'), true);
@@ -1009,7 +1175,9 @@
             $('#form-download-pdf-berita-acara').on('submit', function () {
                 $('#pdf-input-catatan').val($('#master-catatan-berita-acara').val());
                 $('#pdf-input-nama-pengawas').val($('#master-nama-pengawas').val());
-                $('#pdf-input-master-paraf').val(activeMasterParaf || localStorage.getItem(masterStorageKey) || '');
+                $('#pdf-input-master-paraf').val(activeMasterParaf || '');
+                $('#pdf-input-nama-pengawas-2').val($('#master-nama-pengawas-2').val());
+                $('#pdf-input-master-paraf-2').val(activeMasterParaf2 || '');
             });
 
             // ── AJAX Function to Save Paraf ───────────────────────────────────────
