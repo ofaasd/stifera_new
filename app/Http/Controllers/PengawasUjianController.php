@@ -159,25 +159,27 @@ class PengawasUjianController extends Controller
         $namaPengawas2 = $pengaturan->{'nama_pengawas_2_' . $jenis} ?? '';
         $masterParaf2 = $pengaturan->{'master_paraf_2_' . $jenis} ?? '';
 
-        return view('pengawas.ujian', [
-            'jenis' => $jenis,
-            'token' => $token,
-            'jadwal' => $jadwal,
-            'pengaturan' => $pengaturan,
-            'tglTeori' => $tglTeori,
-            'jamTeori' => $jamTeori,
-            'tglPraktik' => $tglPraktik,
-            'jamPraktik' => $jamPraktik,
-            'peserta' => $peserta,
-            'totalPeserta' => $totalPeserta,
-            'totalLolos' => $totalLolos,
-            'totalDiparaf' => $totalDiparaf,
-            'catatanPengawas' => $catatanPengawas,
-            'namaPengawas' => $namaPengawas,
-            'masterParaf' => $masterParaf,
-            'namaPengawas2' => $namaPengawas2,
-            'masterParaf2' => $masterParaf2,
-        ]);
+        return response()
+            ->view('pengawas.ujian', [
+                'jenis' => $jenis,
+                'token' => $token,
+                'jadwal' => $jadwal,
+                'pengaturan' => $pengaturan,
+                'tglTeori' => $tglTeori,
+                'jamTeori' => $jamTeori,
+                'tglPraktik' => $tglPraktik,
+                'jamPraktik' => $jamPraktik,
+                'peserta' => $peserta,
+                'totalPeserta' => $totalPeserta,
+                'totalLolos' => $totalLolos,
+                'totalDiparaf' => $totalDiparaf,
+                'catatanPengawas' => $catatanPengawas,
+                'namaPengawas' => $namaPengawas,
+                'masterParaf' => $masterParaf,
+                'namaPengawas2' => $namaPengawas2,
+                'masterParaf2' => $masterParaf2,
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     /**
@@ -283,33 +285,40 @@ class PengawasUjianController extends Controller
         $updateData = [];
 
         if (Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis) && $request->has('catatan')) {
-            $updateData['catatan_pengawas_' . $jenis] = $catatan;
+            $valCatatan = trim((string) $catatan);
+            $updateData['catatan_pengawas_' . $jenis] = $valCatatan !== '' ? $valCatatan : null;
         }
         if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_' . $jenis) && $request->has('nama_pengawas')) {
-            $updateData['nama_pengawas_' . $jenis] = $namaPengawas;
+            $valNama = trim((string) $namaPengawas);
+            $updateData['nama_pengawas_' . $jenis] = $valNama !== '' ? $valNama : null;
         }
         if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_' . $jenis)) {
+            $normalizedParaf = $this->normalizeSignatureDataUri((string) $masterParaf);
             if ($hapusMasterParaf) {
                 $updateData['master_paraf_' . $jenis] = null;
-            } elseif (!empty($masterParaf) && $this->isValidSignatureDataUri($masterParaf)) {
-                $updateData['master_paraf_' . $jenis] = $masterParaf;
+            } elseif ($normalizedParaf !== '') {
+                $updateData['master_paraf_' . $jenis] = $normalizedParaf;
             }
         }
         if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_2_' . $jenis) && $request->has('nama_pengawas_2')) {
-            $updateData['nama_pengawas_2_' . $jenis] = $namaPengawas2;
+            $valNama2 = trim((string) $namaPengawas2);
+            $updateData['nama_pengawas_2_' . $jenis] = $valNama2 !== '' ? $valNama2 : null;
         }
         if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_2_' . $jenis)) {
+            $normalizedParaf2 = $this->normalizeSignatureDataUri((string) $masterParaf2);
             if ($hapusMasterParaf2) {
                 $updateData['master_paraf_2_' . $jenis] = null;
-            } elseif (!empty($masterParaf2) && $this->isValidSignatureDataUri($masterParaf2)) {
-                $updateData['master_paraf_2_' . $jenis] = $masterParaf2;
+            } elseif ($normalizedParaf2 !== '') {
+                $updateData['master_paraf_2_' . $jenis] = $normalizedParaf2;
             }
         }
 
         if (!empty($updateData)) {
             $updateData['log'] = now();
             DB::table('tbl_jadwal_ujian')
-                ->where('id', $pengaturan->id)
+                ->where($tokenCol, $token)
+                ->where('id_jadwal', $pengaturan->id_jadwal)
+                ->where('ta', $pengaturan->ta)
                 ->update($updateData);
         }
 
@@ -343,51 +352,64 @@ class PengawasUjianController extends Controller
 
         $this->ensureBeritaAcaraColumns();
 
-        // Ambil data catatan, nama pengawas 1 & 2, master paraf 1 & 2 dari request atau dari database
+        // Ambil data catatan, nama pengawas 1 & 2 dari request (boleh sengaja dikosongkan via POST) atau dari database
         $catatan = $request->has('catatan')
             ? trim((string) $request->input('catatan'))
             : trim((string) ($pengaturan->{'catatan_pengawas_' . $jenis} ?? ''));
         $namaPengawas = $request->has('nama_pengawas')
             ? trim((string) $request->input('nama_pengawas'))
             : trim((string) ($pengaturan->{'nama_pengawas_' . $jenis} ?? ''));
-        $masterParaf = $request->has('master_paraf')
-            ? trim((string) $request->input('master_paraf'))
-            : trim((string) ($pengaturan->{'master_paraf_' . $jenis} ?? ''));
         $namaPengawas2 = $request->has('nama_pengawas_2')
             ? trim((string) $request->input('nama_pengawas_2'))
             : trim((string) ($pengaturan->{'nama_pengawas_2_' . $jenis} ?? ''));
-        $masterParaf2 = $request->has('master_paraf_2')
-            ? trim((string) $request->input('master_paraf_2'))
-            : trim((string) ($pengaturan->{'master_paraf_2_' . $jenis} ?? ''));
 
-        if ($masterParaf !== '' && !$this->isValidSignatureDataUri($masterParaf)) {
-            $masterParaf = '';
+        // Ambil master paraf 1 & 2: utamakan POST yang tidak kosong, fallback ke DB (kecuali sengaja dihapus)
+        $masterParafDeleted = $request->boolean('master_paraf_deleted');
+        $masterParaf2Deleted = $request->boolean('master_paraf_2_deleted');
+
+        $masterParaf = $this->normalizeSignatureDataUri((string) $request->input('master_paraf', ''));
+        if ($masterParaf === '' && !$masterParafDeleted) {
+            $masterParaf = $this->normalizeSignatureDataUri((string) ($pengaturan->{'master_paraf_' . $jenis} ?? ''));
         }
-        if ($masterParaf2 !== '' && !$this->isValidSignatureDataUri($masterParaf2)) {
-            $masterParaf2 = '';
+
+        $masterParaf2 = $this->normalizeSignatureDataUri((string) $request->input('master_paraf_2', ''));
+        if ($masterParaf2 === '' && !$masterParaf2Deleted) {
+            $masterParaf2 = $this->normalizeSignatureDataUri((string) ($pengaturan->{'master_paraf_2_' . $jenis} ?? ''));
         }
 
         // Simpan ke DB jika dikirim via POST (aman walau kolom pengawas 2 belum dibuat manual)
         if ($request->isMethod('post')) {
             $updateData = [];
-            if (Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis)) {
-                $updateData['catatan_pengawas_' . $jenis] = $catatan;
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'catatan_pengawas_' . $jenis) && $request->has('catatan')) {
+                $updateData['catatan_pengawas_' . $jenis] = $catatan !== '' ? $catatan : null;
             }
-            if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_' . $jenis)) {
-                $updateData['nama_pengawas_' . $jenis] = $namaPengawas;
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_' . $jenis) && $request->has('nama_pengawas')) {
+                $updateData['nama_pengawas_' . $jenis] = $namaPengawas !== '' ? $namaPengawas : null;
             }
-            if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_' . $jenis) && $masterParaf !== '') {
-                $updateData['master_paraf_' . $jenis] = $masterParaf;
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_' . $jenis)) {
+                if ($masterParafDeleted) {
+                    $updateData['master_paraf_' . $jenis] = null;
+                } elseif ($masterParaf !== '') {
+                    $updateData['master_paraf_' . $jenis] = $masterParaf;
+                }
             }
-            if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_2_' . $jenis)) {
-                $updateData['nama_pengawas_2_' . $jenis] = $namaPengawas2;
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'nama_pengawas_2_' . $jenis) && $request->has('nama_pengawas_2')) {
+                $updateData['nama_pengawas_2_' . $jenis] = $namaPengawas2 !== '' ? $namaPengawas2 : null;
             }
-            if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_2_' . $jenis) && $masterParaf2 !== '') {
-                $updateData['master_paraf_2_' . $jenis] = $masterParaf2;
+            if (Schema::hasColumn('tbl_jadwal_ujian', 'master_paraf_2_' . $jenis)) {
+                if ($masterParaf2Deleted) {
+                    $updateData['master_paraf_2_' . $jenis] = null;
+                } elseif ($masterParaf2 !== '') {
+                    $updateData['master_paraf_2_' . $jenis] = $masterParaf2;
+                }
             }
             if (!empty($updateData)) {
                 $updateData['log'] = now();
-                DB::table('tbl_jadwal_ujian')->where('id', $pengaturan->id)->update($updateData);
+                DB::table('tbl_jadwal_ujian')
+                    ->where($tokenCol, $token)
+                    ->where('id_jadwal', $pengaturan->id_jadwal)
+                    ->where('ta', $pengaturan->ta)
+                    ->update($updateData);
             }
         }
 
@@ -480,6 +502,12 @@ class PengawasUjianController extends Controller
         $totalTidakHadir = count($kursiTidakHadir);
         $nomorKursiHadir = !empty($kursiHadir) ? implode(', ', $kursiHadir) : '-';
         $nomorKursiTidakHadir = !empty($kursiTidakHadir) ? implode(', ', $kursiTidakHadir) : '-';
+
+        // Jika master paraf pengawas 1 masih kosong (dan tidak sengaja dihapus),
+        // otomatis ambil paraf pengawas yang sudah dibubuhkan pada peserta ujian.
+        if ($masterParaf === '' && !$masterParafDeleted) {
+            $masterParaf = $this->resolveParafPengawasFromPeserta($peserta);
+        }
 
         // Waktu Ujian – gunakan locale ID agar nama hari & bulan dalam Bahasa Indonesia
         $hariIndonesia = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
@@ -591,6 +619,65 @@ class PengawasUjianController extends Controller
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /**
+     * Normalisasi dan validasi format Data URI gambar tanda tangan (base64 PNG/JPEG).
+     */
+    private function normalizeSignatureDataUri(string $dataUri): string
+    {
+        $trimmed = trim($dataUri);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        // Hapus spasi/newline yang mungkin terbawa saat transmisi/penyimpanan
+        $cleaned = preg_replace('/\s+/', '', $trimmed) ?? '';
+        if ($this->isValidSignatureDataUri($cleaned)) {
+            return $cleaned;
+        }
+
+        return '';
+    }
+
+    /**
+     * Ambil paraf pengawas 1 dari daftar peserta ujian (yang paling sering dipakai / terbaru).
+     */
+    private function resolveParafPengawasFromPeserta($peserta): string
+    {
+        $counts = [];
+        $latestTime = [];
+
+        foreach ($peserta as $p) {
+            $sig = $this->normalizeSignatureDataUri((string) ($p->paraf ?? ''));
+            if ($sig === '') {
+                continue;
+            }
+            $counts[$sig] = ($counts[$sig] ?? 0) + 1;
+            $ts = !empty($p->waktu_paraf) ? strtotime((string) $p->waktu_paraf) : 0;
+            if (!isset($latestTime[$sig]) || $ts > $latestTime[$sig]) {
+                $latestTime[$sig] = $ts;
+            }
+        }
+
+        if (empty($counts)) {
+            return '';
+        }
+
+        $bestSig = '';
+        $bestCount = -1;
+        $bestTime = -1;
+
+        foreach ($counts as $sig => $count) {
+            $ts = $latestTime[$sig] ?? 0;
+            if ($count > $bestCount || ($count === $bestCount && $ts > $bestTime)) {
+                $bestSig = $sig;
+                $bestCount = $count;
+                $bestTime = $ts;
+            }
+        }
+
+        return $bestSig;
     }
 
     /**

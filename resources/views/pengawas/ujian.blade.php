@@ -211,13 +211,15 @@
 
                 <div class="d-flex flex-row flex-md-column justify-content-between align-items-md-end w-100 w-md-auto pt-2 pt-md-0 border-top border-md-0 border-white border-opacity-10">
                     {{-- Tombol Download PDF Berita Acara --}}
-                    <form id="form-download-pdf-berita-acara" action="{{ route('pengawas.ujian.export-pdf', ['jenis' => $jenis, 'token' => $token]) }}" method="POST" target="_blank" class="mb-2">
+                    <form id="form-download-pdf-berita-acara" action="{{ route('pengawas.ujian.export-pdf', ['jenis' => $jenis, 'token' => $token]) }}" method="POST" target="_blank" autocomplete="off" class="mb-2">
                         @csrf
                         <input type="hidden" name="catatan" id="pdf-input-catatan" value="{{ $catatanPengawas ?? '' }}">
                         <input type="hidden" name="nama_pengawas" id="pdf-input-nama-pengawas" value="{{ $namaPengawas ?? '' }}">
                         <input type="hidden" name="master_paraf" id="pdf-input-master-paraf" value="{{ $masterParaf ?? '' }}">
+                        <input type="hidden" name="master_paraf_deleted" id="pdf-input-master-paraf-deleted" value="0">
                         <input type="hidden" name="nama_pengawas_2" id="pdf-input-nama-pengawas-2" value="{{ $namaPengawas2 ?? '' }}">
                         <input type="hidden" name="master_paraf_2" id="pdf-input-master-paraf-2" value="{{ $masterParaf2 ?? '' }}">
+                        <input type="hidden" name="master_paraf_2_deleted" id="pdf-input-master-paraf-2-deleted" value="0">
                         <button type="submit" id="btn-download-pdf-header" class="btn btn-danger btn-sm rounded-pill shadow-sm text-white px-3 fw-semibold">
                             <i class="fa-solid fa-file-pdf me-1"></i> Download Berita Acara & Presensi (PDF)
                         </button>
@@ -404,6 +406,8 @@
                                                 <i class="fa-solid fa-user-pen me-1"></i>Nama Pengawas 1
                                             </label>
                                             <input type="text" id="master-nama-pengawas"
+                                                name="ba_nama_pengawas_1_{{ $jadwal->id }}_{{ $jenis }}"
+                                                autocomplete="off"
                                                 class="form-control form-control-sm"
                                                 placeholder="Nama lengkap pengawas 1..."
                                                 value="{{ $namaPengawas ?? '' }}">
@@ -413,6 +417,8 @@
                                                 <i class="fa-solid fa-user-plus me-1"></i>Nama Pengawas 2 <span class="text-muted fw-normal text-lowercase">(opsional)</span>
                                             </label>
                                             <input type="text" id="master-nama-pengawas-2"
+                                                name="ba_nama_pengawas_2_{{ $jadwal->id }}_{{ $jenis }}"
+                                                autocomplete="off"
                                                 class="form-control form-control-sm"
                                                 placeholder="Kosongkan jika hanya 1 pengawas..."
                                                 value="{{ $namaPengawas2 ?? '' }}">
@@ -423,6 +429,8 @@
                                             <i class="fa-solid fa-note-sticky me-1"></i>Catatan Berita Acara Ujian
                                         </label>
                                         <textarea id="master-catatan-berita-acara"
+                                            name="ba_catatan_{{ $jadwal->id }}_{{ $jenis }}"
+                                            autocomplete="off"
                                             class="form-control form-control-sm"
                                             rows="4"
                                             placeholder="Isi catatan/kejadian selama ujian berlangsung...">{{ $catatanPengawas ?? '' }}</textarea>
@@ -981,11 +989,19 @@
                 masterPad2.clear();
             });
 
-            // LocalStorage keys for this token
-            const masterStorageKey  = 'master_paraf_' + '{{ $token }}';
-            const masterStorageKey2 = 'master_paraf_2_' + '{{ $token }}';
-            let activeMasterParaf  = localStorage.getItem(masterStorageKey) || (dbMasterParaf || null);
-            let activeMasterParaf2 = localStorage.getItem(masterStorageKey2) || (dbMasterParaf2 || null);
+            // LocalStorage keys strictly scoped per jenis, jadwal, dan token
+            const masterStorageKeyLegacy  = 'master_paraf_' + '{{ $token }}';
+            const masterStorageKey        = 'master_paraf_' + '{{ $jenis }}_' + '{{ $jadwal->id }}_' + '{{ $token }}';
+            const masterStorageKey2       = 'master_paraf_2_' + '{{ $jenis }}_' + '{{ $jadwal->id }}_' + '{{ $token }}';
+            const masterStorageKey2Legacy = 'master_paraf_2_' + '{{ $token }}';
+            let activeMasterParaf   = (dbMasterParaf && String(dbMasterParaf).trim() !== '')
+                ? dbMasterParaf
+                : (localStorage.getItem(masterStorageKey) || localStorage.getItem(masterStorageKeyLegacy) || null);
+            let activeMasterParaf2  = (dbMasterParaf2 && String(dbMasterParaf2).trim() !== '')
+                ? dbMasterParaf2
+                : (localStorage.getItem(masterStorageKey2) || localStorage.getItem(masterStorageKey2Legacy) || null);
+            let masterParafDeleted  = false;
+            let masterParaf2Deleted = false;
 
             function updateMasterUI() {
                 if (activeMasterParaf) {
@@ -1027,6 +1043,7 @@
                     return;
                 }
                 activeMasterParaf = masterPad.toDataURL('image/png');
+                masterParafDeleted = false;
                 localStorage.setItem(masterStorageKey, activeMasterParaf);
                 updateMasterUI();
                 $.ajax({
@@ -1034,15 +1051,22 @@
                     type: 'POST',
                     headers: { 'X-CSRF-TOKEN': csrfToken },
                     data: { master_paraf: activeMasterParaf },
-                    dataType: 'json'
+                    dataType: 'json',
+                    success: function () {
+                        showToast('<i class="fa-solid fa-circle-check me-1"></i> Master paraf Pengawas 1 berhasil disimpan!');
+                    },
+                    error: function () {
+                        showToast('<i class="fa-solid fa-triangle-exclamation me-1"></i> Paraf tersimpan di browser, tetapi gagal menyimpan ke server.', true);
+                    }
                 });
-                showToast('<i class="fa-solid fa-circle-check me-1"></i> Master paraf Pengawas 1 berhasil disimpan!');
             });
 
             $('#btn-delete-master').on('click', function () {
                 if (confirm('Hapus master paraf Pengawas 1 yang tersimpan?')) {
                     localStorage.removeItem(masterStorageKey);
+                    localStorage.removeItem(masterStorageKeyLegacy);
                     activeMasterParaf = null;
+                    masterParafDeleted = true;
                     masterPad.clear();
                     updateMasterUI();
                     $.ajax({
@@ -1062,6 +1086,7 @@
                     return;
                 }
                 activeMasterParaf2 = masterPad2.toDataURL('image/png');
+                masterParaf2Deleted = false;
                 localStorage.setItem(masterStorageKey2, activeMasterParaf2);
                 updateMasterUI2();
                 $.ajax({
@@ -1069,15 +1094,22 @@
                     type: 'POST',
                     headers: { 'X-CSRF-TOKEN': csrfToken },
                     data: { master_paraf_2: activeMasterParaf2 },
-                    dataType: 'json'
+                    dataType: 'json',
+                    success: function () {
+                        showToast('<i class="fa-solid fa-circle-check me-1"></i> Paraf Pengawas 2 berhasil disimpan!');
+                    },
+                    error: function () {
+                        showToast('<i class="fa-solid fa-triangle-exclamation me-1"></i> Paraf 2 tersimpan di browser, tetapi gagal menyimpan ke server.', true);
+                    }
                 });
-                showToast('<i class="fa-solid fa-circle-check me-1"></i> Paraf Pengawas 2 berhasil disimpan!');
             });
 
             $('#btn-delete-master-2').on('click', function () {
                 if (confirm('Hapus tanda tangan Pengawas 2 yang tersimpan?')) {
                     localStorage.removeItem(masterStorageKey2);
+                    localStorage.removeItem(masterStorageKey2Legacy);
                     activeMasterParaf2 = null;
+                    masterParaf2Deleted = true;
                     masterPad2.clear();
                     updateMasterUI2();
                     $.ajax({
@@ -1092,41 +1124,19 @@
             });
 
             // ── Berita Acara Ujian (Catatan + Nama Pengawas 1 & 2) ────────────────
-            const storageKeyCatatan = 'catatan_berita_acara_' + '{{ $token }}';
-            const storageKeyNama    = 'nama_pengawas_' + '{{ $token }}';
-            const storageKeyNama2   = 'nama_pengawas_2_' + '{{ $token }}';
-
-            // Inisialisasi nilai: DB lebih diutamakan, fallback ke localStorage
-            if (dbCatatan !== null && dbCatatan !== '') {
-                $('#master-catatan-berita-acara').val(dbCatatan);
-            } else {
-                const lsCatatan = localStorage.getItem(storageKeyCatatan);
-                if (lsCatatan) $('#master-catatan-berita-acara').val(lsCatatan);
+            // Gunakan data database sebagai satu-satunya sumber default agar halaman ujian lain selalu kosong jika belum diisi
+            function resetBeritaAcaraFieldsFromDb() {
+                $('#master-catatan-berita-acara').val(dbCatatan !== null ? dbCatatan : '');
+                $('#master-nama-pengawas').val(dbNama !== null ? dbNama : '');
+                $('#master-nama-pengawas-2').val(dbNama2 !== null ? dbNama2 : '');
             }
+            resetBeritaAcaraFieldsFromDb();
 
-            if (dbNama !== null && dbNama !== '') {
-                $('#master-nama-pengawas').val(dbNama);
-            } else {
-                const lsNama = localStorage.getItem(storageKeyNama);
-                if (lsNama) $('#master-nama-pengawas').val(lsNama);
-            }
-
-            if (dbNama2 !== null && dbNama2 !== '') {
-                $('#master-nama-pengawas-2').val(dbNama2);
-            } else {
-                const lsNama2 = localStorage.getItem(storageKeyNama2);
-                if (lsNama2) $('#master-nama-pengawas-2').val(lsNama2);
-            }
-
-            // Auto-simpan ke localStorage saat diketik
-            $('#master-catatan-berita-acara').on('input', function () {
-                localStorage.setItem(storageKeyCatatan, $(this).val());
-            });
-            $('#master-nama-pengawas').on('input', function () {
-                localStorage.setItem(storageKeyNama, $(this).val());
-            });
-            $('#master-nama-pengawas-2').on('input', function () {
-                localStorage.setItem(storageKeyNama2, $(this).val());
+            // Cegah nilai lama terbawa dari browser back-forward cache (bfcache)
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    resetBeritaAcaraFieldsFromDb();
+                }
             });
 
             // Simpan ke DB via AJAX
@@ -1143,8 +1153,22 @@
                     nama_pengawas: namaPengawas,
                     nama_pengawas_2: namaPengawas2
                 };
+                if (!activeMasterParaf && !masterPad.isEmpty()) {
+                    activeMasterParaf = masterPad.toDataURL('image/png');
+                    masterParafDeleted = false;
+                    localStorage.setItem(masterStorageKey, activeMasterParaf);
+                    updateMasterUI();
+                }
+                if (!activeMasterParaf2 && !masterPad2.isEmpty()) {
+                    activeMasterParaf2 = masterPad2.toDataURL('image/png');
+                    masterParaf2Deleted = false;
+                    localStorage.setItem(masterStorageKey2, activeMasterParaf2);
+                    updateMasterUI2();
+                }
                 if (activeMasterParaf) payload.master_paraf = activeMasterParaf;
                 if (activeMasterParaf2) payload.master_paraf_2 = activeMasterParaf2;
+                if (masterParafDeleted) payload.hapus_master_paraf = 1;
+                if (masterParaf2Deleted) payload.hapus_master_paraf_2 = 1;
 
                 $.ajax({
                     url: simpanBeritaAcaraUrl,
@@ -1155,9 +1179,6 @@
                     success: function (res) {
                         btn.prop('disabled', false).html('<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Catatan Berita Acara');
                         if (res.success) {
-                            localStorage.setItem(storageKeyCatatan, catatan);
-                            localStorage.setItem(storageKeyNama, namaPengawas);
-                            localStorage.setItem(storageKeyNama2, namaPengawas2);
                             showToast('<i class="fa-solid fa-circle-check me-1"></i> Catatan berita acara berhasil disimpan!');
                         } else {
                             showToast('<i class="fa-solid fa-triangle-exclamation me-1"></i> ' + (res.message || 'Gagal menyimpan.'), true);
@@ -1171,13 +1192,28 @@
                 });
             });
 
-            // Sinkronisasi hidden input PDF form sebelum submit
+            // Sinkronisasi hidden input PDF form sebelum submit (termasuk goresan kanvas yang belum sempat disimpan)
             $('#form-download-pdf-berita-acara').on('submit', function () {
+                if (!activeMasterParaf && !masterPad.isEmpty()) {
+                    activeMasterParaf = masterPad.toDataURL('image/png');
+                    masterParafDeleted = false;
+                    localStorage.setItem(masterStorageKey, activeMasterParaf);
+                    updateMasterUI();
+                }
+                if (!activeMasterParaf2 && !masterPad2.isEmpty()) {
+                    activeMasterParaf2 = masterPad2.toDataURL('image/png');
+                    masterParaf2Deleted = false;
+                    localStorage.setItem(masterStorageKey2, activeMasterParaf2);
+                    updateMasterUI2();
+                }
+
                 $('#pdf-input-catatan').val($('#master-catatan-berita-acara').val());
                 $('#pdf-input-nama-pengawas').val($('#master-nama-pengawas').val());
                 $('#pdf-input-master-paraf').val(activeMasterParaf || '');
+                $('#pdf-input-master-paraf-deleted').val(masterParafDeleted ? '1' : '0');
                 $('#pdf-input-nama-pengawas-2').val($('#master-nama-pengawas-2').val());
                 $('#pdf-input-master-paraf-2').val(activeMasterParaf2 || '');
+                $('#pdf-input-master-paraf-2-deleted').val(masterParaf2Deleted ? '1' : '0');
             });
 
             // ── AJAX Function to Save Paraf ───────────────────────────────────────
@@ -1326,6 +1362,15 @@
 
                 const btn = $(this);
                 btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Menerapkan...');
+
+                // Pastikan master paraf pengawas 1 ikut tersimpan di DB untuk Berita Acara PDF
+                $.ajax({
+                    url: simpanBeritaAcaraUrl,
+                    type: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken },
+                    data: { master_paraf: activeMasterParaf },
+                    dataType: 'json'
+                });
 
                 let completed = 0;
                 let successCount = 0;
